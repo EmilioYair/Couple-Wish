@@ -290,6 +290,15 @@
               </button>
             </div>
 
+            <!-- Sugerencia de tienda y producto detectada por Autocompletar -->
+            <div id="metadataDetectedInfo" class="hidden p-2.5 rounded-xl cw-card-soft text-xs flex flex-wrap items-center gap-x-3 gap-y-1">
+              <span class="inline-flex items-center gap-1 font-semibold text-surface-ink">
+                <span class="material-symbols-outlined text-[15px] cw-accent-icon">storefront</span>
+                <span id="metadataStoreNameText"></span>
+              </span>
+              <span id="metadataTitleText" class="cw-surface-muted truncate max-w-full"></span>
+            </div>
+
             <!-- Imagen detectada por Autocompletar (og:image / JSON-LD) editable -->
             <div id="metadataImagePreviewBox" class="hidden flex items-center gap-3 p-2.5 rounded-xl cw-card-soft">
               <img

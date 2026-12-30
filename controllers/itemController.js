@@ -215,6 +215,34 @@ async function createItem(req, res, next) {
       return res.redirect(`/wishlists/${wishlistId}?error=${encodeURIComponent(error.message)}`);
     }
 
+    // Si se proporcionó enlace de tienda al crear el ítem, guardarlo en item_purchase_links
+    const purchaseUrl = typeof req.body.purchase_url === 'string' ? req.body.purchase_url.trim() : '';
+    if (purchaseUrl && /^https?:\/\//i.test(purchaseUrl)) {
+      let priceAmount = null;
+      if (req.body.price_amount !== undefined && req.body.price_amount !== '') {
+        const parsedPrice = Number(req.body.price_amount);
+        if (!Number.isNaN(parsedPrice) && parsedPrice >= 0) {
+          priceAmount = parsedPrice;
+        }
+      }
+      const currencyRaw = typeof req.body.currency === 'string' ? req.body.currency.trim().toUpperCase() : 'MXN';
+      const currency = /^[A-Z]{3}$/.test(currencyRaw) ? currencyRaw : 'MXN';
+      const stockStatus = ALLOWED_STOCK_STATUSES.includes(req.body.stock_status)
+        ? req.body.stock_status
+        : 'UNKNOWN';
+
+      await req.supabase
+        .from('item_purchase_links')
+        .insert({
+          item_id: data.id,
+          url: purchaseUrl,
+          price_amount: priceAmount,
+          currency,
+          stock_status: stockStatus,
+          checked_at: new Date().toISOString()
+        });
+    }
+
     if (wantsJson(req) && req.headers.accept?.includes('application/json')) {
       return res.status(201).json({ item: data });
     }

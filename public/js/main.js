@@ -1,5 +1,24 @@
 // Wishlist En Pareja (Couple Wish) - Interactividad cliente
 document.addEventListener('DOMContentLoaded', () => {
+  // Toggle ver/ocultar contraseña accesible (sin onclick inline)
+  document.querySelectorAll('[data-toggle-password]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const targetId = btn.getAttribute('data-toggle-password');
+      const input = targetId ? document.getElementById(targetId) : null;
+      if (!input) return;
+
+      const showing = input.type === 'text';
+      input.type = showing ? 'password' : 'text';
+      btn.setAttribute('aria-pressed', String(!showing));
+      btn.setAttribute('aria-label', showing ? 'Mostrar contraseña' : 'Ocultar contraseña');
+
+      const icon = btn.querySelector('.material-symbols-outlined');
+      if (icon) {
+        icon.textContent = showing ? 'visibility' : 'visibility_off';
+      }
+    });
+  });
+
   // Fallback limpio cuando una imagen externa falla (sin onerror inline)
   function applyImageFallback(img) {
     if (!img || !img.hasAttribute('data-img-fallback')) return;
@@ -171,38 +190,55 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   });
 
-  // Fase 2 + Fase 4: Autocompletar enlace con OG/JSON-LD (incluye og:image / JSON-LD image)
-  const extractBtn = document.getElementById('extractMetadataBtn');
-  const urlInput = document.getElementById('purchaseLinkUrlInput');
-  const priceInput = document.getElementById('purchaseLinkPriceInput');
-  const currencyInput = document.getElementById('purchaseLinkCurrencyInput');
-  const stockSelect = document.getElementById('purchaseLinkStockSelect');
-  const statusBanner = document.getElementById('metadataStatusBanner');
-  const metaImageBox = document.getElementById('metadataImagePreviewBox');
-  const metaImagePreview = document.getElementById('metadataImagePreview');
-  const metaImageInput = document.getElementById('purchaseLinkImageInput');
+  // Fase 2 + Fase 4 + UX: Autocompletar enlace con OG/JSON-LD + storeName/slug fallback
+  // Regla: SOLO llena campos vacíos para no sobrescribir lo escrito manualmente.
+  function fillIfEmpty(inputEl, value) {
+    if (!inputEl || value === null || value === undefined) return false;
+    const str = String(value).trim();
+    if (!str) return false;
+    if (String(inputEl.value || '').trim().length > 0) return false;
+    inputEl.value = str;
+    return true;
+  }
 
-  function showMetaBanner(message, type) {
-    if (!statusBanner) return;
-    statusBanner.textContent = message;
-    statusBanner.className = 'px-3 py-2 rounded-xl text-xs border ' + (
+  function showMetaBanner(bannerEl, message, type) {
+    if (!bannerEl) return;
+    bannerEl.textContent = message;
+    bannerEl.className = 'px-3 py-2 rounded-xl text-xs border ' + (
       type === 'ok'
         ? 'bg-surface-soft border-surface-border text-surface-ink'
         : 'bg-accent-100 border-accent-300 text-accent-900'
     );
   }
 
-  if (extractBtn && urlInput) {
-    extractBtn.addEventListener('click', async () => {
+  function wireMetadataAutofill(cfg) {
+    const btn = document.getElementById(cfg.btnId);
+    const urlInput = document.getElementById(cfg.urlId);
+    if (!btn || !urlInput) return;
+
+    const titleInput = cfg.titleId ? document.getElementById(cfg.titleId) : null;
+    const labelInput = cfg.labelId ? document.getElementById(cfg.labelId) : null;
+    const priceInput = cfg.priceId ? document.getElementById(cfg.priceId) : null;
+    const currencyInput = cfg.currencyId ? document.getElementById(cfg.currencyId) : null;
+    const stockSelect = cfg.stockId ? document.getElementById(cfg.stockId) : null;
+    const imageInput = cfg.imageInputId ? document.getElementById(cfg.imageInputId) : null;
+    const imageBox = cfg.imageBoxId ? document.getElementById(cfg.imageBoxId) : null;
+    const imagePreview = cfg.imagePreviewId ? document.getElementById(cfg.imagePreviewId) : null;
+    const statusBanner = cfg.statusId ? document.getElementById(cfg.statusId) : null;
+    const detectedInfo = cfg.detectedInfoId ? document.getElementById(cfg.detectedInfoId) : null;
+    const storeText = cfg.storeTextId ? document.getElementById(cfg.storeTextId) : null;
+    const titleText = cfg.titleTextId ? document.getElementById(cfg.titleTextId) : null;
+
+    btn.addEventListener('click', async () => {
       const url = urlInput.value.trim();
       if (!url) {
-        showMetaBanner('Primero pega una URL http:// o https://.', 'warn');
+        showMetaBanner(statusBanner, 'Primero pega una URL http:// o https://.', 'warn');
         urlInput.focus();
         return;
       }
 
-      extractBtn.disabled = true;
-      showMetaBanner('Consultando metadatos de la tienda...', 'ok');
+      btn.disabled = true;
+      showMetaBanner(statusBanner, 'Consultando tienda y producto...', 'ok');
 
       try {
         const response = await fetch('/api/metadata/extract', {
@@ -215,50 +251,104 @@ document.addEventListener('DOMContentLoaded', () => {
         });
         const data = await response.json();
 
+        const filled = [];
+        if (fillIfEmpty(titleInput, data?.title)) filled.push('título');
+        if (fillIfEmpty(labelInput, data?.storeName)) filled.push('tienda');
+        if (fillIfEmpty(priceInput, data?.price_amount)) filled.push('precio');
+        if (currencyInput && data?.currency && (!currencyInput.value.trim() || currencyInput.value === 'MXN')) {
+          currencyInput.value = data.currency;
+        }
+        if (stockSelect && data?.stock_status && stockSelect.value === 'UNKNOWN') {
+          stockSelect.value = data.stock_status;
+        } else if (stockSelect && stockSelect.tagName === 'INPUT' && data?.stock_status) {
+          stockSelect.value = data.stock_status;
+        }
+
+        if (detectedInfo) {
+          if (data?.storeName || data?.title) {
+            if (storeText) storeText.textContent = data.storeName || 'Tienda';
+            if (titleText) titleText.textContent = data.title ? `· ${data.title}` : '';
+            detectedInfo.classList.remove('hidden');
+          } else {
+            detectedInfo.classList.add('hidden');
+          }
+        }
+
+        if (data?.image && imageInput && fillIfEmpty(imageInput, data.image)) {
+          filled.push('imagen');
+          if (imagePreview) {
+            imagePreview.src = data.image;
+            imagePreview.classList.remove('hidden');
+          }
+          if (imageBox) imageBox.classList.remove('hidden');
+        } else if (data?.image && imageBox && imagePreview && imageInput) {
+          // Ya tenía URL manual; solo mostramos preview si el campo coincide
+          if (imageInput.value.trim() === data.image) {
+            imagePreview.src = data.image;
+            imagePreview.classList.remove('hidden');
+            imageBox.classList.remove('hidden');
+          }
+        } else if (imageBox && (!imageInput || !imageInput.value.trim())) {
+          imageBox.classList.add('hidden');
+        }
+
         if (!data || !data.ok) {
-          if (metaImageBox) metaImageBox.classList.add('hidden');
+          const hint = filled.length > 0
+            ? ` Se sugirió: ${filled.join(', ')}.`
+            : '';
           showMetaBanner(
-            (data?.error || 'No se pudieron leer metadatos.') + ' Completa los campos manualmente.',
+            (data?.error || 'No se pudieron leer todos los metadatos.') + hint + ' Completa precio y foto manualmente.',
             'warn'
           );
           return;
         }
 
-        if (priceInput && data.price_amount !== null && data.price_amount !== undefined) {
-          priceInput.value = data.price_amount;
-        }
-        if (currencyInput && data.currency) {
-          currencyInput.value = data.currency;
-        }
-        if (stockSelect && data.stock_status) {
-          stockSelect.value = data.stock_status;
-        }
-
-        if (data.image && metaImageBox && metaImagePreview && metaImageInput) {
-          metaImageInput.value = data.image;
-          metaImagePreview.src = data.image;
-          metaImagePreview.onerror = () => {
-            metaImagePreview.classList.add('hidden');
-          };
-          metaImagePreview.classList.remove('hidden');
-          metaImageBox.classList.remove('hidden');
-        } else if (metaImageBox) {
-          metaImageBox.classList.add('hidden');
-          if (metaImageInput) metaImageInput.value = '';
-        }
-
-        const details = [
+        const labelSummary = [
+          data.storeName ? data.storeName : null,
           data.title ? `"${data.title}"` : null,
-          data.image ? '· imagen detectada' : null,
           data.cached ? '(caché)' : `(${data.source || 'auto'})`
-        ].filter(Boolean).join(' ');
+        ].filter(Boolean).join(' · ');
 
-        showMetaBanner(`Metadatos detectados ${details}. Verifica antes de guardar.`, 'ok');
+        const filledNote = filled.length > 0
+          ? ` Campos llenados: ${filled.join(', ')}.`
+          : ' Tus campos ya tenían texto y no se sobrescribieron.';
+
+        showMetaBanner(`Detectado: ${labelSummary}.${filledNote}`, 'ok');
       } catch {
-        showMetaBanner('Sin respuesta del servidor. Captura precio y stock manualmente.', 'warn');
+        showMetaBanner('Sin respuesta del servidor. Completa los campos manualmente.', 'warn');
       } finally {
-        extractBtn.disabled = false;
+        btn.disabled = false;
       }
     });
   }
+
+  // Enlaces de compra (item-detalle.ejs)
+  wireMetadataAutofill({
+    btnId: 'extractMetadataBtn',
+    urlId: 'purchaseLinkUrlInput',
+    priceId: 'purchaseLinkPriceInput',
+    currencyId: 'purchaseLinkCurrencyInput',
+    stockId: 'purchaseLinkStockSelect',
+    imageInputId: 'purchaseLinkImageInput',
+    imageBoxId: 'metadataImagePreviewBox',
+    imagePreviewId: 'metadataImagePreview',
+    statusId: 'metadataStatusBanner',
+    detectedInfoId: 'metadataDetectedInfo',
+    storeTextId: 'metadataStoreNameText',
+    titleTextId: 'metadataTitleText'
+  });
+
+  // Agregar ítem individual (wishlist.ejs)
+  wireMetadataAutofill({
+    btnId: 'newItemExtractBtn',
+    urlId: 'newItemUrlInput',
+    titleId: 'newItemTitleInput',
+    labelId: 'newItemLabelInput',
+    priceId: 'newItemPriceInput',
+    currencyId: 'newItemCurrencyInput',
+    stockId: 'newItemStockInput',
+    imageInputId: 'newItemImageUrlInput',
+    imagePreviewId: 'newItemImagePreview',
+    statusId: 'newItemMetaStatus'
+  });
 });

@@ -318,13 +318,39 @@
             <h2 class="font-display text-base font-bold text-surface-ink">Agregar ítem individual</h2>
           </div>
           <form method="POST" action="/api/wishlists/<%= wishlist.id %>/items" class="space-y-3">
-            <input name="title" type="text" required maxlength="160" placeholder="Ej. Playera H&M" class="w-full rounded-xl cw-input text-sm" />
-            <div class="flex gap-2">
-              <input name="label" type="text" maxlength="50" placeholder="Label (ej. Ropa)" class="flex-1 rounded-xl cw-input text-sm" />
+            <!-- Enlace opcional con Autocompletar (solo llena campos vacíos) -->
+            <div class="space-y-1.5">
+              <div class="flex flex-col sm:flex-row gap-2">
+                <input
+                  id="newItemUrlInput"
+                  name="purchase_url"
+                  type="url"
+                  maxlength="1000"
+                  placeholder="Enlace de tienda opcional (https://...)"
+                  class="flex-1 rounded-xl cw-input text-xs"
+                />
+                <button
+                  id="newItemExtractBtn"
+                  type="button"
+                  class="px-3 py-2 rounded-xl text-xs font-semibold cw-btn-ghost shrink-0 inline-flex items-center justify-center gap-1"
+                >
+                  <span class="material-symbols-outlined text-[15px] cw-accent-icon">auto_awesome</span>
+                  Autocompletar
+                </button>
+              </div>
+              <div id="newItemMetaStatus" class="hidden px-3 py-1.5 rounded-xl text-[11px]"></div>
+            </div>
+
+            <input id="newItemTitleInput" name="title" type="text" required maxlength="160" placeholder="Ej. Playera H&M" class="w-full rounded-xl cw-input text-sm" />
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              <input id="newItemLabelInput" name="label" type="text" maxlength="50" placeholder="Tienda / Label" class="rounded-xl cw-input text-sm" />
+              <input id="newItemPriceInput" name="price_amount" type="number" step="0.01" min="0" placeholder="Precio (opcional)" class="rounded-xl cw-input text-sm" />
               <button type="submit" class="px-4 py-2 rounded-xl text-sm font-bold bg-accent-500 text-accent-900 hover:bg-accent-600 cw-btn-accent">
                 Agregar
               </button>
             </div>
+            <input id="newItemCurrencyInput" name="currency" type="hidden" value="MXN" />
+            <input id="newItemStockInput" name="stock_status" type="hidden" value="UNKNOWN" />
             <div class="pt-2 border-t cw-divider space-y-2">
               <div class="flex flex-col sm:flex-row gap-2">
                 <input

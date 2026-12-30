@@ -374,6 +374,140 @@ function findProductNodes(node, results = []) {
   return results;
 }
 
+const KNOWN_STORES = {
+  hm: 'H&M',
+  zara: 'Zara',
+  pullandbear: 'Pull&Bear',
+  bershka: 'Bershka',
+  stradivarius: 'Stradivarius',
+  massimodutti: 'Massimo Dutti',
+  mercadolibre: 'Mercado Libre',
+  mercadopago: 'Mercado Pago',
+  liverpool: 'Liverpool',
+  amazon: 'Amazon',
+  sephora: 'Sephora',
+  shein: 'SHEIN',
+  nike: 'Nike',
+  adidas: 'Adidas',
+  mango: 'Mango',
+  uniqlo: 'Uniqlo',
+  asos: 'ASOS',
+  oysho: 'Oysho',
+  palaciodehierro: 'El Palacio de Hierro'
+};
+
+function inferStoreNameFromUrl(rawUrl) {
+  let parsed;
+  try {
+    parsed = new URL(rawUrl);
+  } catch {
+    return null;
+  }
+
+  let host = parsed.hostname.toLowerCase().replace(/^\[|\]$/g, '').replace(/\.$/, '');
+  if (!host || net.isIP(host)) return null;
+
+  // Quitar prefijos comunes de tienda (www., www2., m., shop., store., es., mx.)
+  host = host.replace(/^(?:www\d*|m|mobile|shop|store|es|mx|us|eu|uk)\./i, '');
+  // Volver a limpiar por si venían encadenados (ej. m.es.tienda.com)
+  host = host.replace(/^(?:www\d*|m|shop|store)\./i, '');
+
+  // Quitar sufijos compuestos y TLD (.com.mx, .co.uk, .com, .mx, .es, etc.)
+  const stripped = host
+    .replace(/\.(?:com|org|net|co|gob|edu)\.[a-z]{2}$/i, '')
+    .replace(/\.[a-z]{2,10}$/i, '');
+
+  const parts = stripped.split('.').filter(Boolean);
+  const core = parts[parts.length - 1] || stripped;
+  const compact = core.replace(/[^a-z0-9]/gi, '').toLowerCase();
+
+  if (KNOWN_STORES[compact]) {
+    return KNOWN_STORES[compact];
+  }
+
+  const label = core
+    .replace(/[-_]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  if (!label) return null;
+  return label
+    .split(' ')
+    .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+    .join(' ')
+    .slice(0, 50);
+}
+
+function inferTitleFromUrlSlug(rawUrl) {
+  let parsed;
+  try {
+    parsed = new URL(rawUrl);
+  } catch {
+    return null;
+  }
+
+  const ignoredSegments = new Set([
+    'product', 'products', 'producto', 'productos', 'productpage',
+    'item', 'items', 'p', 'dp', 'gp', 's', 'pd', 'shop', 'store',
+    'buy', 'detail', 'details', 'es', 'en', 'mx', 'us', 'fr', 'de', 'uk',
+    'catalog', 'catalogue', 'cat', 'category', 'collection', 'collections',
+    'index', 'home', 'search', 'art', 'prd'
+  ]);
+
+  const rawSegments = parsed.pathname
+    .split('/')
+    .map((seg) => {
+      try {
+        return decodeURIComponent(seg);
+      } catch {
+        return seg;
+      }
+    })
+    .filter(Boolean);
+
+  let best = '';
+  for (const seg of rawSegments) {
+    const cleaned = seg.replace(/\.(?:html?|php|aspx?|jsp)$/i, '').trim();
+    if (!cleaned) continue;
+    const lower = cleaned.toLowerCase();
+    // Ignorar locales tipo es_mx, en-us o segmentos genéricos / solo numéricos
+    if (/^[a-z]{2}[_-][a-z]{2}$/i.test(cleaned)) continue;
+    if (ignoredSegments.has(lower)) continue;
+    if (/^\d+$/.test(cleaned)) continue;
+    if (!/[a-zA-ZÀ-ÿ]/.test(cleaned)) continue;
+
+    // Preferir segmentos con guiones/palabras y más descriptivos
+    if (cleaned.length > best.length) {
+      best = cleaned;
+    }
+  }
+
+  if (!best) return null;
+
+  // Quitar códigos SKU finales (ej. -1234567001, -p08123456, _09876)
+  let readable = best
+    .replace(/[-_](?:p|sku|id)?\d{5,}[a-z0-9]*$/i, '')
+    .replace(/[-_]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  if (readable.length < 3 || /^\d+$/.test(readable)) return null;
+  readable = readable.charAt(0).toUpperCase() + readable.slice(1);
+  return readable.slice(0, 120);
+}
+
+function cleanTitleSuffix(rawTitle, storeName) {
+  if (typeof rawTitle !== 'string') return null;
+  let cleaned = rawTitle.replace(/\s+/g, ' ').trim();
+  if (!cleaned) return null;
+
+  if (storeName) {
+    const escaped = storeName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    cleaned = cleaned.replace(new RegExp(`\\s*[|\\-–—]\\s*${escaped}(?:\\s+[A-Z]{2})?\\s*$`, 'i'), '').trim();
+  }
+  return cleaned.slice(0, 160) || null;
+}
+
 function extractJsonLdProduct(html) {
   const scriptRegex = /<script[^>]*type\s*=\s*["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi;
   let match;
@@ -393,9 +527,14 @@ function extractJsonLdProduct(html) {
       const imageUrl = typeof imageNode === 'string'
         ? imageNode
         : (typeof imageNode?.url === 'string' ? imageNode.url : null);
+      const brandNode = product.brand;
+      const rawBrand = typeof brandNode === 'string'
+        ? brandNode
+        : (typeof brandNode?.name === 'string' ? brandNode.name : null);
 
       return {
         title: typeof product.name === 'string' ? decodeHtmlEntities(product.name).slice(0, 160) : null,
+        storeName: rawBrand ? decodeHtmlEntities(rawBrand).slice(0, 50) : null,
         image: typeof imageUrl === 'string' && imageUrl.trim() ? imageUrl.trim() : null,
         price_amount: parsePriceNumber(offerNode?.price ?? offerNode?.lowPrice),
         currency: normalizeCurrency(offerNode?.priceCurrency),
@@ -417,6 +556,7 @@ function parseHtmlMetadata(html, finalUrl) {
   const titleMatch = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
   const htmlTitle = titleMatch ? decodeHtmlEntities(titleMatch[1]).slice(0, 160) : null;
 
+  const ogSiteName = metas.get('og:site_name') || null;
   const ogTitle = metas.get('og:title') || metas.get('twitter:title') || null;
   const ogImage = metas.get('og:image') || metas.get('twitter:image') || null;
   const ogPrice = parsePriceNumber(
@@ -441,6 +581,14 @@ function parseHtmlMetadata(html, finalUrl) {
     }
   }
 
+  const storeName = (ogSiteName && ogSiteName.trim().slice(0, 50))
+    || jsonLd?.storeName
+    || inferStoreNameFromUrl(finalUrl)
+    || null;
+
+  const rawTitle = jsonLd?.title || ogTitle || htmlTitle || null;
+  const title = cleanTitleSuffix(rawTitle, storeName) || inferTitleFromUrlSlug(finalUrl) || null;
+
   const priceAmount = jsonLd?.price_amount ?? ogPrice ?? null;
   const currency = jsonLd?.currency || ogCurrency || 'MXN';
   const stockStatus = (jsonLd?.stock_status && jsonLd.stock_status !== 'UNKNOWN')
@@ -448,7 +596,8 @@ function parseHtmlMetadata(html, finalUrl) {
     : ogAvailability;
 
   return {
-    title: jsonLd?.title || ogTitle || htmlTitle || null,
+    title,
+    storeName,
     image: safeImage,
     price_amount: priceAmount,
     currency,
@@ -532,7 +681,13 @@ async function extractProductMetadata(rawUrl, options = {}) {
       }
 
       if (response.status < 200 || response.status >= 300) {
-        throw new Error(`La tienda respondió HTTP ${response.status}.`);
+        const statusErr = new Error(
+          (response.status === 403 || response.status === 429)
+            ? `La tienda bloqueó la lectura automática (HTTP ${response.status}).`
+            : `La tienda respondió HTTP ${response.status}.`
+        );
+        statusErr.httpStatus = response.status;
+        throw statusErr;
       }
 
       const contentType = String(response.contentType || '').toLowerCase();
@@ -558,13 +713,20 @@ async function extractProductMetadata(rawUrl, options = {}) {
     throw new Error('No se pudo resolver la URL destino.');
   } catch (err) {
     const isTimeout = err.name === 'AbortError';
+    const isBlocked = err.httpStatus === 403 || err.httpStatus === 429;
+    // Aunque la tienda bloquee el HTML (ej. H&M 403/429), inferimos tienda y slug de la URL ya validada
+    const inferredStore = inferStoreNameFromUrl(currentUrl);
+    const inferredTitle = inferTitleFromUrlSlug(currentUrl);
     return {
       ok: false,
       fallback: true,
+      blocked: isBlocked,
+      storeName: inferredStore,
+      title: inferredTitle,
       url: rawUrl,
       error: isTimeout
-        ? 'Tiempo de espera agotado al consultar la tienda. Puedes capturar los datos manualmente.'
-        : (err.message || 'No se pudieron leer los metadatos. Usa captura manual.')
+        ? 'Tiempo de espera agotado al consultar la tienda. Puedes completar precio y foto manualmente.'
+        : (err.message || 'No se pudieron leer los metadatos. Completa precio y foto manualmente.')
     };
   }
 }
@@ -573,6 +735,8 @@ module.exports = {
   isPrivateIp,
   validateExternalUrl,
   createPinnedLookup,
+  inferStoreNameFromUrl,
+  inferTitleFromUrlSlug,
   parseHtmlMetadata,
   extractProductMetadata,
   clearMetadataCache

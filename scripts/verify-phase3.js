@@ -91,7 +91,24 @@ async function testSsrfAndPinnedLookup() {
   assert.strictEqual(r2.cached, true);
   assert.strictEqual(reqCount, 1);
 
-  console.log('[OK] SSRF, IP fijada (DNS rebinding), JSON-LD y caché');
+  // 5. storeName y fallback de slug ante bloqueo 403/429 (ej. H&M / Zara)
+  assert.strictEqual(metadata.inferStoreNameFromUrl('https://www2.hm.com/es_mx/productpage.1234567001.html'), 'H&M');
+  assert.strictEqual(metadata.inferStoreNameFromUrl('https://www.zara.com/mx/es/camisa-lino-oversized-p01234567.html'), 'Zara');
+  assert.strictEqual(metadata.inferTitleFromUrlSlug('https://www.zara.com/mx/es/camisa-lino-oversized-p01234567.html'), 'Camisa lino oversized');
+
+  const blocked403 = async () => ({ status: 403, contentType: 'text/html', location: null, body: '' });
+  const r403 = await metadata.extractProductMetadata('https://www2.hm.com/es_mx/playera-oversized-algodon-1234567001.html', {
+    lookupFn: publicLookup,
+    requestFn: blocked403,
+    skipCache: true
+  });
+  assert.strictEqual(r403.ok, false);
+  assert.strictEqual(r403.fallback, true);
+  assert.strictEqual(r403.blocked, true);
+  assert.strictEqual(r403.storeName, 'H&M');
+  assert.strictEqual(r403.title, 'Playera oversized algodon');
+
+  console.log('[OK] SSRF, IP fijada (DNS rebinding), JSON-LD, storeName/slug 403 y caché');
 }
 
 function testSecretRedaction() {
@@ -188,7 +205,25 @@ async function testRedirectsAndViews() {
   assert.ok(detHtml.includes('deleteItemModal'));
   assert.ok(detHtml.includes('Reservar en secreto'));
   assert.ok(detHtml.includes('Editar enlace'));
-  console.log('[OK] Redirects seguros, navbar y vistas de edición/borrado/sorpresa');
+  assert.ok(detHtml.includes('metadataDetectedInfo'));
+  assert.ok(wlHtml.includes('newItemExtractBtn'));
+  assert.ok(wlHtml.includes('/js/main.js?v=3'));
+
+  for (const guestView of ['login.ejs', 'registro.ejs']) {
+    const guestHtml = await ejs.renderFile(path.join(rootDir, 'Views', 'Pages', 'guest', guestView), {
+      user: null,
+      supabaseReady: true,
+      activePage: 'login',
+      title: 'Auth',
+      nextUrl: '',
+      flashOk: null,
+      flashError: null
+    });
+    assert.ok(guestHtml.includes('data-toggle-password="password"'));
+    assert.ok(guestHtml.includes('aria-label="Mostrar contraseña"'));
+    assert.ok(!guestHtml.includes('onclick='));
+  }
+  console.log('[OK] Redirects seguros, navbar, ojo de contraseña y vistas de edición/borrado/sorpresa');
 }
 
 async function testLiveServer() {
