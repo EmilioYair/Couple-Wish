@@ -102,6 +102,25 @@ function isBlockedHostname(hostname) {
   );
 }
 
+function withTimeout(operation, timeoutMs) {
+  let timer;
+  return Promise.race([
+    Promise.resolve().then(operation),
+    new Promise((_, reject) => {
+      timer = setTimeout(() => {
+        const error = new Error('Tiempo de espera agotado');
+        error.name = 'AbortError';
+        reject(error);
+      }, timeoutMs);
+    })
+  ]).finally(() => clearTimeout(timer));
+}
+
+function isAntiBotResponse(response, body) {
+  if ([403, 429].includes(response.status)) return true;
+  return /(?:cf-chl-|challenge-platform|captcha|verify\s+(?:that\s+)?you(?:'re| are)\s+human|unusual traffic|automated requests|access denied)/i.test(body);
+}
+
 /**
  * Valida protocolo, host e IPs resueltas.
  * Devuelve { parsed, pinnedAddress, pinnedFamily } para fijar la conexión
@@ -643,13 +662,16 @@ async function extractProductMetadata(rawUrl, options = {}) {
 
   let validated;
   try {
-    validated = await validateExternalUrl(rawUrl, options);
+    validated = await withTimeout(
+      () => validateExternalUrl(rawUrl, options),
+      timeoutMs
+    );
   } catch (err) {
     return {
       ok: false,
       fallback: true,
       url: rawUrl,
-      error: err.message
+      error: err.message || 'No se pudo validar la URL.'
     };
   }
 
@@ -667,27 +689,41 @@ async function extractProductMetadata(rawUrl, options = {}) {
     let redirects = 0;
 
     while (redirects <= MAX_REDIRECTS) {
-      const response = await requestFn(validated, timeoutMs, MAX_BYTES);
+      const response = await withTimeout(
+        () => requestFn(validated, timeoutMs, MAX_BYTES),
+        timeoutMs
+      );
 
       if (response.status >= 300 && response.status < 400) {
         if (!response.location || redirects >= MAX_REDIRECTS) {
           throw new Error('Demasiadas redirecciones al consultar el enlace.');
         }
         const nextUrl = new URL(response.location, currentUrl).href;
-        validated = await validateExternalUrl(nextUrl, options);
+        validated = await withTimeout(
+          () => validateExternalUrl(nextUrl, options),
+          timeoutMs
+        );
         currentUrl = validated.parsed.href;
         redirects += 1;
         continue;
       }
 
       if (response.status < 200 || response.status >= 300) {
+        const blocked = isAntiBotResponse(response, response.body || '');
         const statusErr = new Error(
-          (response.status === 403 || response.status === 429)
+          blocked
             ? `La tienda bloqueó la lectura automática (HTTP ${response.status}).`
             : `La tienda respondió HTTP ${response.status}.`
         );
         statusErr.httpStatus = response.status;
+        statusErr.blocked = blocked;
         throw statusErr;
+      }
+
+      if (isAntiBotResponse(response, response.body || '')) {
+        const blockedErr = new Error('La tienda bloqueó la lectura automática mediante una página anti-bot.');
+        blockedErr.blocked = true;
+        throw blockedErr;
       }
 
       const contentType = String(response.contentType || '').toLowerCase();
@@ -713,7 +749,7 @@ async function extractProductMetadata(rawUrl, options = {}) {
     throw new Error('No se pudo resolver la URL destino.');
   } catch (err) {
     const isTimeout = err.name === 'AbortError';
-    const isBlocked = err.httpStatus === 403 || err.httpStatus === 429;
+    const isBlocked = err.blocked === true || err.httpStatus === 403 || err.httpStatus === 429;
     // Aunque la tienda bloquee el HTML (ej. H&M 403/429), inferimos tienda y slug de la URL ya validada
     const inferredStore = inferStoreNameFromUrl(currentUrl);
     const inferredTitle = inferTitleFromUrlSlug(currentUrl);

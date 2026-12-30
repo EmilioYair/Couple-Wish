@@ -239,6 +239,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
       btn.disabled = true;
       showMetaBanner(statusBanner, 'Consultando tienda y producto...', 'ok');
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 10000);
 
       try {
         const response = await fetch('/api/metadata/extract', {
@@ -247,7 +249,8 @@ document.addEventListener('DOMContentLoaded', () => {
             'Content-Type': 'application/json',
             Accept: 'application/json'
           },
-          body: JSON.stringify({ url })
+          body: JSON.stringify({ url }),
+          signal: controller.signal
         });
         const data = await response.json();
 
@@ -292,12 +295,31 @@ document.addEventListener('DOMContentLoaded', () => {
           imageBox.classList.add('hidden');
         }
 
-        if (!data || !data.ok) {
+        if (data?.blocked === true || data?.fallback === true || response.status === 403 || response.status === 429) {
+          showMetaBanner(
+            'La tienda bloqueó la lectura automática; se completó tienda y nombre desde el enlace. Agrega precio y foto manualmente o usa Subir foto.',
+            'warn'
+          );
+          return;
+        }
+
+        if (!response.ok || !data?.ok) {
           const hint = filled.length > 0
             ? ` Se sugirió: ${filled.join(', ')}.`
             : '';
           showMetaBanner(
             (data?.error || 'No se pudieron leer todos los metadatos.') + hint + ' Completa precio y foto manualmente.',
+            'warn'
+          );
+          return;
+        }
+
+        const missingFields = [];
+        if (priceInput && !priceInput.value.trim()) missingFields.push('precio');
+        if (imageInput && !imageInput.value.trim()) missingFields.push('imagen');
+        if (missingFields.length > 0) {
+          showMetaBanner(
+            `Lectura automática completada, pero faltan ${missingFields.join(' e ')}. Completa esos campos manualmente o usa Subir foto.`,
             'warn'
           );
           return;
@@ -314,10 +336,19 @@ document.addEventListener('DOMContentLoaded', () => {
           : ' Tus campos ya tenían texto y no se sobrescribieron.';
 
         showMetaBanner(`Detectado: ${labelSummary}.${filledNote}`, 'ok');
-      } catch {
-        showMetaBanner('Sin respuesta del servidor. Completa los campos manualmente.', 'warn');
+      } catch (error) {
+        showMetaBanner(
+          error.name === 'AbortError'
+            ? 'La consulta agotó el tiempo de espera. Completa los campos manualmente.'
+            : 'No se recibió una respuesta válida del servidor. Completa los campos manualmente.',
+          'warn'
+        );
       } finally {
+        clearTimeout(timeoutId);
         btn.disabled = false;
+        if (statusBanner?.textContent === 'Consultando tienda y producto...') {
+          showMetaBanner('La consulta terminó sin resultados. Completa los campos manualmente.', 'warn');
+        }
       }
     });
   }
