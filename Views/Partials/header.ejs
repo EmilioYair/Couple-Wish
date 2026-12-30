@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>
+    <%= typeof title !=='undefined' ? title : 'Couple Wish' %>
+  </title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap"
+    rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,400,0,0"
+    rel="stylesheet" />
+
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            /* 70 / 20 / 10: tokens sincronizados con public/css/style.css */
+            canvas: {
+              DEFAULT: '#e8def6',
+              subtle: '#d8cbed',
+              border: '#c5b5e2',
+              ink: '#1e1828',
+              muted: '#4f4460'
+            },
+            surface: {
+              DEFAULT: '#d1ebde',
+              hover: '#c3e4d4',
+              soft: '#e5f5ed',
+              border: '#9bd0b6',
+              ink: '#143627',
+              muted: '#2d5c48',
+              bar: '#1d664a',
+              'bar-hover': '#17533c'
+            },
+            accent: {
+              50: '#fff7ed',
+              100: '#fde8d3',
+              300: '#f8be88',
+              500: '#f26b1d',
+              600: '#ea6112',
+              700: '#d45208',
+              900: '#1c130e'
+            },
+            /* Alias legacy para vistas guest/auth sin tocar su estructura */
+            brand: {
+              50: '#fff7ed',
+              100: '#ffedd5',
+              500: '#ea580c',
+              600: '#c2410c',
+              700: '#9a3412'
+            }
+          },
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            display: ['Plus Jakarta Sans', 'Inter', 'sans-serif']
+          }
+        }
+      }
+    };
+  </script>
+  <link rel="stylesheet" href="/css/style.css?v=3" />
+</head>
+
+<body class="min-h-screen flex flex-col bg-canvas text-canvas-ink cw-canvas font-sans antialiased">
+  <%- include('navbar.ejs') %>

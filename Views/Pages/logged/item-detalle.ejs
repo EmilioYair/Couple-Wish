@@ -1,0 +1,405 @@
+<%- include('../../Partials/header.ejs') %>
+
+<main class="w-full pt-24 pb-12 flex-1 px-4 sm:px-6">
+  <div class="max-w-4xl mx-auto space-y-6 animate-fade-in-up">
+    <div>
+      <a href="/wishlists/<%= wishlist.id %>" class="inline-flex items-center gap-1 text-xs font-semibold text-canvas-muted hover:text-canvas-ink mb-2">
+        <span class="material-symbols-outlined text-[16px] cw-accent-icon">arrow_back</span>
+        Volver a <%= wishlist.title %>
+      </a>
+    </div>
+
+    <% if (flashOk) { %>
+      <div class="px-4 py-3 rounded-xl cw-card-soft border border-surface-bar/40 text-surface-ink text-sm flex items-center gap-2">
+        <span class="material-symbols-outlined text-[18px] text-surface-bar">check_circle</span>
+        <span><%= flashOk %></span>
+      </div>
+    <% } %>
+    <% if (flashError) { %>
+      <div class="px-4 py-3 rounded-xl cw-accent-indicator text-sm flex items-center gap-2">
+        <span class="material-symbols-outlined text-[18px] text-accent-600">error</span>
+        <span><%= flashError %></span>
+      </div>
+    <% } %>
+
+    <!-- ItemPreviewPane -->
+    <section class="bg-surface border border-surface-border text-surface-ink cw-card cw-card-elevated rounded-2xl p-5 sm:p-6 grid grid-cols-1 md:grid-cols-3 gap-6 shadow-sm">
+      <div class="relative aspect-[4/3] md:aspect-square bg-canvas-subtle border border-surface-border cw-preview-box rounded-2xl overflow-hidden flex flex-col items-center justify-center gap-2">
+        <% if (item.image_url) { %>
+          <img
+            id="itemHeroImage"
+            src="<%= item.image_url %>"
+            alt="<%= item.title %>"
+            loading="lazy"
+            referrerpolicy="no-referrer"
+            data-img-fallback
+            class="w-full h-full object-cover"
+          />
+        <% } %>
+        <div data-fallback-icon class="<%= item.image_url ? 'hidden' : 'flex' %> flex-col items-center justify-center gap-2 p-4">
+          <span class="w-20 h-20 rounded-full cw-icon-circle flex items-center justify-center shadow-sm">
+            <span class="material-symbols-outlined text-5xl">checkroom</span>
+          </span>
+          <span class="text-[11px] font-semibold uppercase tracking-wide text-canvas-muted"><%= item.label || 'Prenda' %></span>
+        </div>
+      </div>
+
+      <div class="md:col-span-2 flex flex-col justify-between gap-4">
+        <div>
+          <div class="flex flex-wrap items-center gap-2 mb-2.5">
+            <span class="px-2.5 py-0.5 rounded-full cw-accent-indicator text-xs font-semibold">
+              <%= item.label || 'Sin label' %>
+            </span>
+            <span class="px-2.5 py-0.5 rounded-full cw-chip-label text-xs font-semibold">
+              <%= item.status_label || item.status %>
+            </span>
+            <% if (typeof surpriseState !== 'undefined' && surpriseState) { %>
+              <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full cw-accent-indicator text-xs font-bold">
+                <span class="material-symbols-outlined text-[14px]">visibility_off</span>
+                <%= surpriseState.label %>
+              </span>
+            <% } %>
+            <% if (item.batch_id) { %>
+              <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full cw-btn-bar text-xs font-semibold">
+                <span class="w-1.5 h-1.5 rounded-full bg-accent-500" aria-hidden="true"></span>
+                Parte de lote (3 ítems)
+              </span>
+            <% } %>
+          </div>
+          <h1 class="font-display text-2xl sm:text-3xl font-bold text-surface-ink"><%= item.title %></h1>
+          <p class="text-xs cw-surface-muted mt-1">
+            Propuesto por <strong class="text-surface-ink"><%= item.proposed_by_name %></strong> en <%= wishlist.title %>
+          </p>
+        </div>
+
+        <% if (canEdit) { %>
+          <div class="space-y-3 pt-3 border-t cw-divider">
+            <form method="POST" action="/api/items/<%= item.id %>/status" class="flex flex-wrap items-center gap-2">
+              <label for="statusSelect" class="text-xs font-semibold text-surface-ink">Estado visible:</label>
+              <select id="statusSelect" name="status" class="rounded-lg cw-input text-xs">
+                <% allowedStatuses.forEach(function (st) { %>
+                  <% const humanLabel = (typeof statusLabels !== 'undefined' && statusLabels[st]) ? statusLabels[st] : st; %>
+                  <option value="<%= st %>" <%= item.status === st ? 'selected' : '' %>><%= humanLabel %></option>
+                <% }) %>
+              </select>
+              <button type="submit" class="px-3.5 py-1.5 rounded-lg text-xs font-bold bg-accent-500 text-accent-900 hover:bg-accent-600 cw-btn-accent">
+                Actualizar
+              </button>
+            </form>
+
+            <!-- Modo sorpresa real (solo EDITOR no-owner; tabla separada protegida por RLS) -->
+            <% if (typeof canSetSurpriseState !== 'undefined' && canSetSurpriseState) { %>
+              <div class="p-3 rounded-xl cw-surprise-card space-y-2">
+                <p class="text-[11px] font-bold text-surface-ink flex items-center gap-1">
+                  <span class="material-symbols-outlined text-[15px] cw-accent-icon">visibility_off</span>
+                  Estado secreto de regalo (oculto al dueño de la lista)
+                </p>
+                <div class="flex flex-wrap gap-2">
+                  <form method="POST" action="/api/items/<%= item.id %>/surprise-state">
+                    <input type="hidden" name="state" value="RESERVED" />
+                    <button type="submit" class="px-3 py-1.5 rounded-lg text-xs font-semibold <%= (typeof surpriseState !== 'undefined' && surpriseState?.state === 'RESERVED') ? 'bg-accent-500 text-accent-900 cw-btn-accent' : 'cw-btn-ghost' %>">
+                      Reservar en secreto
+                    </button>
+                  </form>
+                  <form method="POST" action="/api/items/<%= item.id %>/surprise-state">
+                    <input type="hidden" name="state" value="PURCHASED" />
+                    <button type="submit" class="px-3 py-1.5 rounded-lg text-xs font-semibold <%= (typeof surpriseState !== 'undefined' && surpriseState?.state === 'PURCHASED') ? 'bg-accent-500 text-accent-900 cw-btn-accent' : 'cw-btn-ghost' %>">
+                      Comprado en secreto
+                    </button>
+                  </form>
+                  <% if (typeof surpriseState !== 'undefined' && surpriseState) { %>
+                    <form method="POST" action="/api/items/<%= item.id %>/surprise-state">
+                      <input type="hidden" name="state" value="CLEAR" />
+                      <button type="submit" class="px-3 py-1.5 rounded-lg text-xs font-semibold cw-btn-bar">
+                        Quitar reserva
+                      </button>
+                    </form>
+                  <% } %>
+                </div>
+              </div>
+            <% } %>
+
+            <!-- Editar título, label o foto + Borrar ítem (con modal) -->
+            <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+              <details class="flex-1 min-w-[200px]">
+                <summary class="text-xs font-semibold text-surface-ink cursor-pointer hover:underline inline-flex items-center gap-1">
+                  <span class="material-symbols-outlined text-[15px] cw-accent-icon">edit</span>
+                  Editar nombre o label
+                </summary>
+                <form method="POST" action="/api/items/<%= item.id %>" class="mt-2 p-3 rounded-xl cw-card-soft grid grid-cols-1 sm:grid-cols-3 gap-2">
+                  <input name="title" type="text" required maxlength="160" value="<%= item.title %>" placeholder="Nombre del ítem" class="sm:col-span-2 rounded-lg cw-input text-xs" />
+                  <input name="label" type="text" maxlength="50" value="<%= item.label || '' %>" placeholder="Label (opcional)" class="rounded-lg cw-input text-xs" />
+                  <button type="submit" class="sm:col-span-3 px-3 py-1.5 rounded-lg text-xs font-semibold cw-btn-bar">
+                    Guardar cambios
+                  </button>
+                </form>
+              </details>
+              <% if (typeof canDelete !== 'undefined' && canDelete) { %>
+                <button type="button" data-open-modal="deleteItemModal" class="px-3 py-1.5 rounded-lg text-xs font-semibold cw-btn-ghost text-accent-900 inline-flex items-center gap-1 shrink-0">
+                  <span class="material-symbols-outlined text-[15px] cw-accent-icon">delete</span>
+                  Eliminar ítem
+                </button>
+              <% } %>
+            </div>
+
+            <!-- Imagen manual: pegar URL o subir foto a Supabase Storage -->
+            <form method="POST" action="/api/items/<%= item.id %>/image" class="space-y-1.5 pt-1">
+              <div class="flex flex-col sm:flex-row gap-2">
+                <input
+                  id="itemImageUrlInput"
+                  name="image_url"
+                  type="url"
+                  maxlength="1000"
+                  value="<%= item.image_url || '' %>"
+                  placeholder="URL de foto (https://...) o vacío para quitar"
+                  class="flex-1 rounded-xl cw-input text-xs"
+                />
+                <div class="flex gap-2 shrink-0">
+                  <label class="px-3 py-1.5 rounded-xl text-xs font-semibold cw-btn-ghost cursor-pointer inline-flex items-center gap-1">
+                    <span class="material-symbols-outlined text-[15px] cw-accent-icon">upload</span>
+                    <span>Subir foto</span>
+                    <input
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp"
+                      data-image-upload-url="/api/items/<%= item.id %>/image/upload"
+                      data-target-input="itemImageUrlInput"
+                      data-preview-img="itemHeroImage"
+                      data-status-el="itemImageStatus"
+                      data-reload-on-success="true"
+                      class="sr-only"
+                    />
+                  </label>
+                  <button type="submit" class="px-3 py-1.5 rounded-xl text-xs font-semibold cw-btn-bar">
+                    Guardar foto
+                  </button>
+                </div>
+              </div>
+              <p id="itemImageStatus" class="text-[11px] cw-surface-muted">JPEG, PNG o WebP (máx. 3 MB) en Supabase Storage.</p>
+            </form>
+          </div>
+        <% } %>
+      </div>
+    </section>
+
+    <!-- PurchaseLinksList con extractor OG/JSON-LD + fallback manual (Fase 2) -->
+    <section class="bg-surface border border-surface-border text-surface-ink cw-card rounded-2xl p-6 space-y-4 shadow-sm">
+      <div class="flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2">
+          <span class="w-8 h-8 rounded-full cw-icon-circle flex items-center justify-center">
+            <span class="material-symbols-outlined text-[18px]">shopping_bag</span>
+          </span>
+          <h2 class="font-display text-lg font-bold text-surface-ink">Enlaces de compra</h2>
+        </div>
+        <span class="text-xs cw-surface-muted">OG/JSON-LD + fallback manual</span>
+      </div>
+
+      <% if (links.length === 0) { %>
+        <p class="text-sm cw-surface-muted">Aún no hay enlaces guardados para este ítem.</p>
+      <% } else { %>
+        <ul class="divide-y cw-divider">
+          <% links.forEach(function (link) { %>
+            <li class="py-3 space-y-2">
+              <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div class="min-w-0">
+                  <a href="<%= link.url %>" target="_blank" rel="noopener noreferrer" class="text-sm font-semibold text-surface-ink underline decoration-accent-500 decoration-2 underline-offset-2 hover:decoration-accent-700 truncate block">
+                    <%= link.url %>
+                  </a>
+                  <% if (link.checked_at) { %>
+                    <span class="text-[11px] cw-surface-muted">Última revisión: <%= new Date(link.checked_at).toLocaleString('es-MX') %></span>
+                  <% } %>
+                </div>
+                <div class="flex items-center gap-2 text-xs text-surface-ink shrink-0">
+                  <% if (link.price_amount !== null && link.price_amount !== undefined) { %>
+                    <span class="font-bold"><%= Number(link.price_amount).toFixed(2) %> <%= link.currency %></span>
+                  <% } %>
+                  <span class="px-2 py-0.5 rounded-full font-semibold <%= link.stock_status === 'OUT_OF_STOCK' ? 'cw-accent-indicator' : (link.stock_status === 'IN_STOCK' ? 'cw-btn-bar' : 'cw-chip-label') %>">
+                    <%= link.stock_status === 'IN_STOCK' ? 'En stock' : (link.stock_status === 'OUT_OF_STOCK' ? 'Sin stock' : 'Por verificar') %>
+                  </span>
+                  <% if (canEdit) { %>
+                    <form method="POST" action="/api/links/<%= link.id %>/refresh">
+                      <input type="hidden" name="item_id" value="<%= item.id %>" />
+                      <button type="submit" title="Reintentar lectura de metadatos" class="p-1.5 rounded-lg cw-btn-ghost">
+                        <span class="material-symbols-outlined text-[15px] cw-accent-icon">refresh</span>
+                      </button>
+                    </form>
+                    <form method="POST" action="/api/links/<%= link.id %>/delete">
+                      <input type="hidden" name="item_id" value="<%= item.id %>" />
+                      <button type="submit" title="Eliminar enlace" class="p-1.5 rounded-lg cw-btn-ghost">
+                        <span class="material-symbols-outlined text-[15px] cw-accent-icon">delete</span>
+                      </button>
+                    </form>
+                  <% } %>
+                </div>
+              </div>
+              <% if (canEdit) { %>
+                <details>
+                  <summary class="text-[11px] font-semibold cw-surface-muted hover:text-surface-ink cursor-pointer">Editar enlace</summary>
+                  <form method="POST" action="/api/links/<%= link.id %>" class="mt-2 grid grid-cols-1 sm:grid-cols-5 gap-2 p-2.5 rounded-xl cw-card-soft">
+                    <input type="hidden" name="item_id" value="<%= item.id %>" />
+                    <input name="url" type="url" required value="<%= link.url %>" class="sm:col-span-2 rounded-lg cw-input text-xs" />
+                    <input name="price_amount" type="number" step="0.01" min="0" value="<%= link.price_amount !== null && link.price_amount !== undefined ? link.price_amount : '' %>" placeholder="Precio" class="rounded-lg cw-input text-xs" />
+                    <select name="stock_status" class="rounded-lg cw-input text-xs">
+                      <option value="IN_STOCK" <%= link.stock_status === 'IN_STOCK' ? 'selected' : '' %>>En stock</option>
+                      <option value="OUT_OF_STOCK" <%= link.stock_status === 'OUT_OF_STOCK' ? 'selected' : '' %>>Sin stock</option>
+                      <option value="UNKNOWN" <%= link.stock_status === 'UNKNOWN' ? 'selected' : '' %>>Por verificar</option>
+                    </select>
+                    <input type="hidden" name="currency" value="<%= link.currency || 'MXN' %>" />
+                    <button type="submit" class="px-3 py-1.5 rounded-lg text-xs font-semibold cw-btn-bar">Guardar</button>
+                  </form>
+                </details>
+              <% } %>
+            </li>
+          <% }) %>
+        </ul>
+      <% } %>
+
+      <% if (canEdit) { %>
+        <div class="pt-4 border-t cw-divider space-y-3">
+          <div id="metadataStatusBanner" class="hidden px-3 py-2 rounded-xl text-xs"></div>
+
+          <form method="POST" action="/api/items/<%= item.id %>/links" class="space-y-2">
+            <div class="flex flex-col sm:flex-row gap-2">
+              <input
+                id="purchaseLinkUrlInput"
+                name="url"
+                type="url"
+                required
+                placeholder="https://tienda.com/producto"
+                class="flex-1 rounded-xl cw-input text-sm"
+              />
+              <button
+                id="extractMetadataBtn"
+                type="button"
+                class="px-3.5 py-2 rounded-xl text-xs font-semibold cw-btn-ghost shrink-0 inline-flex items-center justify-center gap-1"
+              >
+                <span class="material-symbols-outlined text-[16px] cw-accent-icon">auto_awesome</span>
+                Autocompletar
+              </button>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-4 gap-2">
+              <input id="purchaseLinkPriceInput" name="price_amount" type="number" step="0.01" min="0" placeholder="Precio (manual/auto)" class="rounded-xl cw-input text-sm" />
+              <input id="purchaseLinkCurrencyInput" name="currency" type="text" maxlength="3" value="MXN" placeholder="MXN" class="rounded-xl cw-input text-sm uppercase" />
+              <select id="purchaseLinkStockSelect" name="stock_status" class="rounded-xl cw-input text-sm">
+                <option value="IN_STOCK">En stock</option>
+                <option value="OUT_OF_STOCK">Sin stock</option>
+                <option value="UNKNOWN" selected>Por verificar</option>
+              </select>
+              <button type="submit" class="px-3 py-2 rounded-xl text-sm font-semibold cw-btn-bar">
+                Guardar enlace
+              </button>
+            </div>
+
+            <!-- Imagen detectada por Autocompletar (og:image / JSON-LD) editable -->
+            <div id="metadataImagePreviewBox" class="hidden flex items-center gap-3 p-2.5 rounded-xl cw-card-soft">
+              <img
+                id="metadataImagePreview"
+                src=""
+                alt="Vista previa detectada"
+                loading="lazy"
+                referrerpolicy="no-referrer"
+                class="w-16 aspect-[4/3] rounded-lg object-cover border border-surface-border shrink-0"
+              />
+              <div class="flex-1 min-w-0 space-y-1">
+                <label for="purchaseLinkImageInput" class="block text-[11px] font-semibold text-surface-ink">Imagen detectada (se guardará en el ítem):</label>
+                <input
+                  id="purchaseLinkImageInput"
+                  name="image_url"
+                  type="url"
+                  maxlength="1000"
+                  placeholder="https://..."
+                  class="w-full rounded-lg cw-input text-xs"
+                />
+              </div>
+            </div>
+          </form>
+        </div>
+      <% } %>
+    </section>
+
+    <!-- CommentsThread con indicador de modo sorpresa -->
+    <section class="bg-surface border border-surface-border text-surface-ink cw-card rounded-2xl p-6 space-y-4 shadow-sm">
+      <div class="flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2">
+          <span class="w-8 h-8 rounded-full cw-icon-circle flex items-center justify-center">
+            <span class="material-symbols-outlined text-[18px]">forum</span>
+          </span>
+          <h2 class="font-display text-lg font-bold text-surface-ink">Comentarios (<%= comments.length %>)</h2>
+        </div>
+        <span class="text-xs cw-surface-muted">Filtrados por RLS</span>
+      </div>
+
+      <% if (comments.length === 0) { %>
+        <p class="text-sm cw-surface-muted">Todavía no hay comentarios visibles para ti.</p>
+      <% } else { %>
+        <div class="space-y-3">
+          <% comments.forEach(function (comment) { %>
+            <article class="rounded-xl p-4 <%= comment.is_surprise_hidden ? 'bg-surface-soft border-2 border-accent-500 cw-surprise-card' : 'bg-surface-soft border border-surface-border cw-card-soft' %>">
+              <div class="flex items-center justify-between gap-2 mb-1.5">
+                <span class="text-xs font-bold text-surface-ink"><%= comment.author_name %></span>
+                <% if (comment.is_surprise_hidden) { %>
+                  <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full cw-accent-indicator text-[11px] font-semibold">
+                    <span class="material-symbols-outlined text-[13px] text-accent-600">visibility_off</span>
+                    Sorpresa oculta
+                  </span>
+                <% } %>
+              </div>
+              <p class="text-sm text-surface-ink whitespace-pre-wrap"><%= comment.body %></p>
+            </article>
+          <% }) %>
+        </div>
+      <% } %>
+
+      <form method="POST" action="/api/items/<%= item.id %>/comments" class="pt-4 border-t cw-divider space-y-3">
+        <textarea
+          name="body"
+          rows="2"
+          required
+          maxlength="2000"
+          placeholder="Escribe un comentario..."
+          class="w-full rounded-xl cw-input text-sm"
+        ></textarea>
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <% if (canEdit) { %>
+            <label class="inline-flex items-center gap-2 text-xs text-surface-ink cursor-pointer">
+              <input type="checkbox" name="is_surprise_hidden" class="rounded border-surface-border text-accent-600 focus:ring-accent-500" />
+              <span>Marcar como sorpresa oculta para el dueño de la wishlist</span>
+            </label>
+          <% } else { %>
+            <span class="text-xs cw-surface-muted">Rol VIEWER: comentarios básicos</span>
+          <% } %>
+          <button type="submit" class="px-4 py-2 rounded-xl text-sm font-semibold cw-btn-accent">
+            Publicar comentario
+          </button>
+        </div>
+      </form>
+    </section>
+    <% if (typeof canDelete !== 'undefined' && canDelete) { %>
+      <div id="deleteItemModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-canvas-ink/60 backdrop-blur-[2px]" role="dialog" aria-modal="true" aria-labelledby="deleteItemTitle">
+        <div class="w-full max-w-sm bg-surface border border-surface-border text-surface-ink cw-card rounded-2xl shadow-xl p-6 space-y-4">
+          <div class="flex items-center gap-2">
+            <span class="w-8 h-8 rounded-full cw-icon-circle flex items-center justify-center">
+              <span class="material-symbols-outlined text-[18px]">delete</span>
+            </span>
+            <h2 id="deleteItemTitle" class="font-display text-lg font-bold text-surface-ink">¿Eliminar ítem?</h2>
+          </div>
+          <p class="text-xs cw-surface-muted">
+            Se eliminará <strong><%= item.title %></strong> junto con sus enlaces y comentarios. Esta acción no se puede deshacer.
+          </p>
+          <div class="flex justify-end gap-2">
+            <button type="button" data-close-modal="deleteItemModal" class="px-4 py-2 rounded-xl text-xs font-semibold cw-btn-ghost">
+              Cancelar
+            </button>
+            <form method="POST" action="/api/items/<%= item.id %>/delete">
+              <button type="submit" class="px-4 py-2 rounded-xl text-xs font-bold bg-accent-500 text-accent-900 hover:bg-accent-600 cw-btn-accent">
+                Sí, eliminar
+              </button>
+            </form>
+          </div>
+        </div>
+      </div>
+    <% } %>
+  </div>
+</main>
+
+<%- include('../../Partials/footer.ejs') %>

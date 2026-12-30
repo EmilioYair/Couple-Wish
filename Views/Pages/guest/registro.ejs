@@ -1,0 +1,70 @@
+<%- include('../../Partials/header.ejs') %>
+
+<main class="w-full pt-24 pb-12 flex-1 px-4 sm:px-6 flex items-center justify-center">
+  <div class="w-full max-w-md bg-white rounded-2xl border border-stone-200 shadow-sm p-6 sm:p-8 animate-fade-in-up">
+    <h1 class="font-display text-2xl font-bold text-stone-900 mb-1">Crear cuenta</h1>
+    <p class="text-sm text-stone-500 mb-6">Empieza tu wishlist en pareja.</p>
+
+    <% if (flashError) { %>
+      <div class="mb-4 px-4 py-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-sm">
+        <%= flashError %>
+      </div>
+    <% } %>
+
+    <form method="POST" action="/api/auth/register" class="space-y-4">
+      <% if (typeof nextUrl !== 'undefined' && nextUrl) { %>
+        <input type="hidden" name="next" value="<%= nextUrl %>" />
+      <% } %>
+      <div>
+        <label for="display_name" class="block text-sm font-medium text-stone-700 mb-1">Nombre</label>
+        <input
+          id="display_name"
+          name="display_name"
+          type="text"
+          required
+          maxlength="80"
+          placeholder="Ej. Ana"
+          class="w-full rounded-xl border-stone-300 focus:border-brand-600 focus:ring-brand-600 text-sm"
+        />
+      </div>
+
+      <div>
+        <label for="email" class="block text-sm font-medium text-stone-700 mb-1">Correo electrónico</label>
+        <input
+          id="email"
+          name="email"
+          type="email"
+          required
+          autocomplete="email"
+          placeholder="ana@ejemplo.com"
+          class="w-full rounded-xl border-stone-300 focus:border-brand-600 focus:ring-brand-600 text-sm"
+        />
+      </div>
+
+      <div>
+        <label for="password" class="block text-sm font-medium text-stone-700 mb-1">Contraseña</label>
+        <input
+          id="password"
+          name="password"
+          type="password"
+          required
+          minlength="6"
+          autocomplete="new-password"
+          placeholder="Mínimo 6 caracteres"
+          class="w-full rounded-xl border-stone-300 focus:border-brand-600 focus:ring-brand-600 text-sm"
+        />
+      </div>
+
+      <button type="submit" class="w-full py-2.5 px-4 rounded-xl font-semibold text-sm bg-brand-600 text-white hover:bg-brand-700 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-brand-600">
+        Registrarme
+      </button>
+    </form>
+
+    <p class="text-xs text-stone-500 mt-6 text-center">
+      ¿Ya tienes cuenta?
+      <a href="/login<%= (typeof nextUrl !== 'undefined' && nextUrl) ? '?next=' + encodeURIComponent(nextUrl) : '' %>" class="font-semibold text-brand-700 hover:underline">Inicia sesión</a>
+    </p>
+  </div>
+</main>
+
+<%- include('../../Partials/footer.ejs') %>

@@ -1,0 +1,392 @@
+<%- include('../../Partials/header.ejs') %>
+
+<main class="w-full pt-24 pb-12 flex-1 px-4 sm:px-6">
+  <div class="max-w-5xl mx-auto space-y-6 animate-fade-in-up">
+    <!-- Encabezado y controles -->
+    <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+      <div>
+        <a href="/home" class="inline-flex items-center gap-1 text-xs font-semibold text-canvas-muted hover:text-canvas-ink mb-2">
+          <span class="material-symbols-outlined text-[16px] cw-accent-icon">arrow_back</span>
+          Volver a Inicio
+        </a>
+        <h1 class="font-display text-2xl sm:text-3xl font-bold text-canvas-ink"><%= wishlist.title %></h1>
+        <p class="text-xs text-canvas-muted mt-1">
+          Propietario: <%= wishlist.owner_display_name %> · Tu rol: <strong class="text-canvas-ink"><%= myMembership?.role || 'VIEWER' %></strong>
+        </p>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <!-- ViewModeToggle -->
+        <div class="inline-flex rounded-xl bg-surface border border-surface-border cw-card p-1 shadow-sm" role="group" aria-label="Modo de vista">
+          <a
+            href="/wishlists/<%= wishlist.id %>?view=grid<%= selectedLabel ? '&label=' + encodeURIComponent(selectedLabel) : '' %>"
+            class="px-3 py-1.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1 transition-colors <%= viewMode === 'grid' ? 'cw-btn-accent' : 'text-surface-ink hover:bg-surface-soft' %>"
+            aria-label="Vista en cuadrícula"
+            aria-pressed="<%= viewMode === 'grid' %>"
+          >
+            <span class="material-symbols-outlined text-[16px]">grid_view</span>
+            Cuadrícula
+          </a>
+          <a
+            href="/wishlists/<%= wishlist.id %>?view=list<%= selectedLabel ? '&label=' + encodeURIComponent(selectedLabel) : '' %>"
+            class="px-3 py-1.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1 transition-colors <%= viewMode === 'list' ? 'cw-btn-accent' : 'text-surface-ink hover:bg-surface-soft' %>"
+            aria-label="Vista en lista"
+            aria-pressed="<%= viewMode === 'list' %>"
+          >
+            <span class="material-symbols-outlined text-[16px]">view_list</span>
+            Lista
+          </a>
+        </div>
+      </div>
+    </div>
+
+    <% if (flashOk) { %>
+      <div class="px-4 py-3 rounded-xl cw-card-soft border border-surface-bar/40 text-surface-ink text-sm flex items-center gap-2">
+        <span class="material-symbols-outlined text-[18px] text-surface-bar">check_circle</span>
+        <span><%= flashOk %></span>
+      </div>
+    <% } %>
+    <% if (flashError) { %>
+      <div class="px-4 py-3 rounded-xl cw-accent-indicator text-sm flex items-center gap-2">
+        <span class="material-symbols-outlined text-[18px] text-accent-600">error</span>
+        <span><%= flashError %></span>
+      </div>
+    <% } %>
+
+    <!-- Invitar pareja por enlace (solo OWNER, Fase 2) -->
+    <% if (wishlist.is_owner) { %>
+      <section class="cw-card bg-surface border border-surface-border rounded-2xl p-4 sm:p-5 space-y-3 shadow-sm">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div class="flex items-start gap-2.5">
+            <span class="w-8 h-8 rounded-full cw-icon-circle flex items-center justify-center shrink-0 mt-0.5">
+              <span class="material-symbols-outlined text-[17px]">link</span>
+            </span>
+            <div>
+              <h2 class="font-display text-sm font-bold text-surface-ink">Invitar pareja (enlace único)</h2>
+              <p class="text-xs cw-surface-muted">Genera un token temporal de un solo uso sin exponer correos ni romper RLS.</p>
+            </div>
+          </div>
+          <form method="POST" action="/api/wishlists/<%= wishlist.id %>/invites" class="flex items-center gap-2 shrink-0">
+            <select name="role" aria-label="Rol de invitación" class="rounded-lg cw-input text-xs">
+              <option value="EDITOR">EDITOR (proponer y comentar)</option>
+              <option value="VIEWER">VIEWER (solo lectura)</option>
+            </select>
+            <button type="submit" class="px-3 py-1.5 rounded-lg text-xs font-semibold cw-btn-bar">
+              Generar enlace
+            </button>
+          </form>
+        </div>
+
+        <% if (generatedInviteUrl) { %>
+          <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 p-3 rounded-xl cw-card-soft border-accent-300">
+            <input
+              id="generatedInviteInput"
+              type="text"
+              readonly
+              value="<%= generatedInviteUrl %>"
+              class="flex-1 rounded-lg cw-input text-xs"
+              aria-label="Enlace de invitación generado"
+            />
+            <button
+              type="button"
+              data-copy-target="generatedInviteInput"
+              class="px-3 py-1.5 rounded-lg text-xs font-semibold cw-btn-accent shrink-0"
+            >
+              Copiar enlace
+            </button>
+          </div>
+        <% } %>
+
+        <% if (typeof activeInvites !== 'undefined' && activeInvites.length > 0) { %>
+          <div class="pt-2 border-t cw-divider space-y-1.5">
+            <p class="text-[11px] font-semibold uppercase tracking-wide cw-surface-muted">Invitaciones activas (<%= activeInvites.length %>)</p>
+            <% activeInvites.forEach(function (inv) { %>
+              <div class="flex items-center justify-between gap-2 text-xs px-3 py-1.5 rounded-lg cw-card-soft">
+                <span class="cw-surface-muted">
+                  Rol: <strong class="text-surface-ink"><%= inv.role %></strong> · Expira: <%= new Date(inv.expires_at).toLocaleString('es-MX') %>
+                </span>
+                <form method="POST" action="/api/wishlists/<%= wishlist.id %>/invites/<%= inv.id %>/delete">
+                  <button type="submit" class="text-[11px] font-semibold text-accent-900 hover:underline">
+                    Revocar
+                  </button>
+                </form>
+              </div>
+            <% }) %>
+          </div>
+        <% } %>
+      </section>
+    <% } %>
+
+    <!-- LabelFilterChips -->
+    <div class="flex flex-wrap items-center gap-2" role="navigation" aria-label="Filtrar por etiqueta">
+      <a
+        href="/wishlists/<%= wishlist.id %>?view=<%= viewMode %>"
+        class="px-3.5 py-1.5 rounded-full text-xs font-semibold transition-colors <%= !selectedLabel ? 'cw-chip-active' : 'cw-chip-label hover:border-accent-500' %>"
+      >
+        Todas
+      </a>
+      <% availableLabels.forEach(function (lbl) { %>
+        <a
+          href="/wishlists/<%= wishlist.id %>?view=<%= viewMode %>&label=<%= encodeURIComponent(lbl) %>"
+          class="px-3.5 py-1.5 rounded-full text-xs font-semibold transition-colors <%= selectedLabel.toLowerCase() === lbl.toLowerCase() ? 'cw-chip-active' : 'cw-chip-label hover:border-accent-500' %>"
+        >
+          <%= lbl %>
+        </a>
+      <% }) %>
+    </div>
+
+    <!-- Listado de ítems (grid o list según boceto) -->
+    <% if (items.length === 0) { %>
+      <div class="rounded-2xl bg-canvas-subtle border-2 border-dashed border-surface-border cw-card-empty p-10 text-center">
+        <span class="w-12 h-12 rounded-full cw-icon-circle flex items-center justify-center mx-auto mb-3">
+          <span class="material-symbols-outlined text-2xl">checkroom</span>
+        </span>
+        <p class="font-semibold text-canvas-ink">No hay ítems para mostrar</p>
+        <p class="text-xs text-canvas-muted mt-1">
+          <%= selectedLabel ? 'Prueba quitando el filtro de etiqueta.' : 'Agrega una prenda o propón un lote de 3 abajo.' %>
+        </p>
+      </div>
+    <% } else if (viewMode === 'grid') { %>
+      <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4" aria-label="Ítems en cuadrícula">
+        <% items.forEach(function (item) { %>
+          <a href="/items/<%= item.id %>" class="group block bg-surface border border-surface-border text-surface-ink cw-card-interactive cw-card-elevated rounded-2xl p-3.5 shadow-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-500">
+            <div class="relative aspect-[4/3] w-full rounded-xl overflow-hidden bg-canvas-subtle border border-surface-border/70 mb-3 flex items-center justify-center">
+              <% if (item.image_url) { %>
+                <img
+                  src="<%= item.image_url %>"
+                  alt="<%= item.title %>"
+                  loading="lazy"
+                  referrerpolicy="no-referrer"
+                  data-img-fallback
+                  class="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-300"
+                />
+              <% } %>
+              <span data-fallback-icon class="<%= item.image_url ? 'hidden' : 'flex' %> w-11 h-11 rounded-full cw-icon-circle items-center justify-center">
+                <span class="material-symbols-outlined text-[22px]">checkroom</span>
+              </span>
+              <span class="absolute top-2 left-2 px-2 py-0.5 rounded-full bg-surface-bar/90 text-white text-[10px] font-bold uppercase tracking-wide inline-flex items-center gap-1 shadow-sm">
+                <span class="w-1.5 h-1.5 rounded-full bg-accent-500" aria-hidden="true"></span>
+                <%= item.batch_id ? 'Lote de 3' : 'Wishlist' %>
+              </span>
+            </div>
+            <h2 class="font-display font-bold text-surface-ink text-base truncate px-0.5"><%= item.title %></h2>
+            <div class="mt-2.5 pt-2.5 border-t cw-divider flex items-center justify-between gap-2 px-0.5">
+              <span class="px-2 py-0.5 rounded-full cw-chip-label text-[11px] font-semibold">
+                <%= item.label || 'Sin label' %>
+              </span>
+              <% if (item.surprise_state) { %>
+                <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full cw-accent-indicator text-[10px] font-bold">
+                  <span class="material-symbols-outlined text-[12px]">visibility_off</span>
+                  <%= item.surprise_state.state === 'PURCHASED' ? 'Comprado' : 'Reservado' %>
+                </span>
+              <% } else { %>
+                <span class="text-[10px] font-semibold cw-surface-muted"><%= item.status_label || item.status %></span>
+              <% } %>
+            </div>
+          </a>
+        <% }) %>
+      </section>
+    <% } else { %>
+      <section class="bg-surface border border-surface-border text-surface-ink cw-card cw-card-elevated rounded-2xl divide-y divide-surface-border cw-divider shadow-sm overflow-hidden" aria-label="Ítems en lista">
+        <% items.forEach(function (item) { %>
+          <a href="/items/<%= item.id %>" class="flex items-center justify-between gap-4 px-4 py-3 hover:bg-surface-hover transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent-500">
+            <div class="flex items-center gap-3 min-w-0">
+              <div class="w-12 h-12 aspect-square rounded-xl overflow-hidden bg-canvas-subtle border border-surface-border/80 flex items-center justify-center shrink-0">
+                <% if (item.image_url) { %>
+                  <img
+                    src="<%= item.image_url %>"
+                    alt="<%= item.title %>"
+                    loading="lazy"
+                    referrerpolicy="no-referrer"
+                    data-img-fallback
+                    class="w-full h-full object-cover"
+                  />
+                <% } %>
+                <span data-fallback-icon class="<%= item.image_url ? 'hidden' : 'flex' %> w-9 h-9 rounded-full cw-icon-circle items-center justify-center">
+                  <span class="material-symbols-outlined text-[19px]">apparel</span>
+                </span>
+              </div>
+              <div class="min-w-0">
+                <p class="font-semibold text-sm text-surface-ink truncate"><%= item.title %></p>
+                <p class="text-xs cw-surface-muted">
+                  <%= item.label || 'Sin label' %> · Propuesto por <%= item.proposed_by_name %><%= item.batch_id ? ' · Lote' : '' %>
+                </p>
+              </div>
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+              <% if (item.surprise_state) { %>
+                <span class="hidden sm:inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full cw-accent-indicator text-[11px] font-bold">
+                  <span class="material-symbols-outlined text-[13px]">visibility_off</span>
+                  <%= item.surprise_state.label %>
+                </span>
+              <% } else { %>
+                <span class="hidden sm:inline-block px-2.5 py-0.5 rounded-full cw-chip-label text-[11px] font-semibold"><%= item.status_label || item.status %></span>
+              <% } %>
+              <span class="material-symbols-outlined cw-accent-icon text-[20px]">chevron_right</span>
+            </div>
+          </a>
+        <% }) %>
+      </section>
+    <% } %>
+
+    <!-- Lotes de 3 ítems (Prueba de estilo - Fase 2) -->
+    <% if (typeof batches !== 'undefined' && batches.length > 0) { %>
+      <section class="space-y-4" aria-label="Lotes de curaduría">
+        <div class="flex items-center gap-2">
+          <span class="w-2.5 h-2.5 rounded-full bg-accent-500" aria-hidden="true"></span>
+          <h2 class="font-display text-lg font-bold text-canvas-ink">Lotes de 3 (Curaduría)</h2>
+        </div>
+        <% batches.forEach(function (batch) { %>
+          <div class="bg-surface border border-surface-border text-surface-ink cw-card rounded-2xl p-5 space-y-4 shadow-sm">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="text-xs cw-surface-muted">
+                Propuesto por <strong class="text-surface-ink"><%= batch.proposed_by_name %></strong> · <%= batch.items.length %> ítems
+              </div>
+              <span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold <%= batch.resolved ? 'cw-btn-bar' : 'cw-accent-indicator' %>">
+                <%= batch.resolved ? 'Revisado (1 elegido)' : 'Pendiente de revisión' %>
+              </span>
+            </div>
+
+            <% if (canEdit && !batch.resolved && batch.items.length === 3) { %>
+              <form method="POST" action="/api/batches/<%= batch.batch_id %>/review" class="space-y-3">
+                <input type="hidden" name="wishlist_id" value="<%= wishlist.id %>" />
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <% batch.items.forEach(function (bItem, idx) { %>
+                    <label class="flex items-start gap-2.5 p-3 rounded-xl cw-card-soft hover:border-accent-500 cursor-pointer">
+                      <input
+                        type="radio"
+                        name="selected_item_id"
+                        value="<%= bItem.id %>"
+                        <%= idx === 0 ? 'required' : '' %>
+                        class="mt-0.5 text-accent-600 focus:ring-accent-500"
+                      />
+                      <span class="min-w-0">
+                        <span class="block text-sm font-semibold text-surface-ink truncate"><%= bItem.title %></span>
+                        <span class="block text-[11px] cw-surface-muted"><%= bItem.label || 'Sin label' %></span>
+                      </span>
+                    </label>
+                  <% }) %>
+                </div>
+
+                <textarea
+                  name="feedback_note"
+                  rows="2"
+                  maxlength="2000"
+                  placeholder="Feedback opcional para la prenda elegida (las otras 2 pasarán a FEEDBACK_REJECTED)"
+                  class="w-full rounded-xl cw-input text-xs"
+                ></textarea>
+
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div class="flex flex-wrap items-center gap-3">
+                    <select name="new_status" class="rounded-lg cw-input text-xs">
+                      <option value="SELECTED">Reservado</option>
+                      <option value="PURCHASED">Comprado</option>
+                    </select>
+                    <label class="inline-flex items-center gap-1.5 text-xs text-surface-ink cursor-pointer">
+                      <input type="checkbox" name="is_surprise_hidden" class="rounded border-surface-border text-accent-600 focus:ring-accent-500" />
+                      <span>Feedback sorpresa oculto</span>
+                    </label>
+                  </div>
+                  <button type="submit" class="px-4 py-2 rounded-xl text-xs font-semibold cw-btn-accent">
+                    Confirmar elección (1 de 3)
+                  </button>
+                </div>
+              </form>
+            <% } else { %>
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <% batch.items.forEach(function (bItem) { %>
+                  <a href="/items/<%= bItem.id %>" class="p-3 rounded-xl transition-colors <%= (bItem.status === 'SELECTED' || bItem.status === 'PURCHASED') ? 'cw-card-featured' : 'cw-card-soft hover:border-accent-500' %>">
+                    <p class="text-sm font-semibold truncate <%= (bItem.status === 'SELECTED' || bItem.status === 'PURCHASED') ? 'text-white' : 'text-surface-ink' %>"><%= bItem.title %></p>
+                    <p class="text-[11px] mt-0.5 <%= (bItem.status === 'SELECTED' || bItem.status === 'PURCHASED') ? 'text-surface-soft' : 'cw-surface-muted' %>"><%= bItem.status_label || bItem.status %></p>
+                  </a>
+                <% }) %>
+              </div>
+            <% } %>
+          </div>
+        <% }) %>
+      </section>
+    <% } %>
+
+    <!-- Formularios de creación (OWNER / EDITOR) -->
+    <% if (canEdit) { %>
+      <section class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div class="bg-surface border border-surface-border text-surface-ink cw-card rounded-2xl p-5 shadow-sm">
+          <div class="flex items-center gap-2 mb-3">
+            <span class="w-7 h-7 rounded-full cw-icon-circle flex items-center justify-center">
+              <span class="material-symbols-outlined text-[16px]">add</span>
+            </span>
+            <h2 class="font-display text-base font-bold text-surface-ink">Agregar ítem individual</h2>
+          </div>
+          <form method="POST" action="/api/wishlists/<%= wishlist.id %>/items" class="space-y-3">
+            <input name="title" type="text" required maxlength="160" placeholder="Ej. Playera H&M" class="w-full rounded-xl cw-input text-sm" />
+            <div class="flex gap-2">
+              <input name="label" type="text" maxlength="50" placeholder="Label (ej. Ropa)" class="flex-1 rounded-xl cw-input text-sm" />
+              <button type="submit" class="px-4 py-2 rounded-xl text-sm font-bold bg-accent-500 text-accent-900 hover:bg-accent-600 cw-btn-accent">
+                Agregar
+              </button>
+            </div>
+            <div class="pt-2 border-t cw-divider space-y-2">
+              <div class="flex flex-col sm:flex-row gap-2">
+                <input
+                  id="newItemImageUrlInput"
+                  name="image_url"
+                  type="url"
+                  maxlength="1000"
+                  placeholder="URL de imagen opcional (https://...)"
+                  class="flex-1 rounded-xl cw-input text-xs"
+                />
+                <label class="px-3 py-2 rounded-xl text-xs font-semibold cw-btn-ghost cursor-pointer inline-flex items-center justify-center gap-1 shrink-0">
+                  <span class="material-symbols-outlined text-[15px] cw-accent-icon">upload</span>
+                  <span>Subir foto</span>
+                  <input
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    data-image-upload-url="/api/wishlists/<%= wishlist.id %>/images/upload"
+                    data-target-input="newItemImageUrlInput"
+                    data-preview-img="newItemImagePreview"
+                    data-status-el="newItemImageStatus"
+                    class="sr-only"
+                  />
+                </label>
+              </div>
+              <div class="flex items-center gap-2">
+                <img
+                  id="newItemImagePreview"
+                  src=""
+                  alt="Vista previa de imagen"
+                  loading="lazy"
+                  referrerpolicy="no-referrer"
+                  class="hidden w-12 h-12 aspect-square rounded-lg object-cover border border-surface-border"
+                />
+                <p id="newItemImageStatus" class="text-[11px] cw-surface-muted">Opcional · JPEG, PNG o WebP (máx. 3 MB).</p>
+              </div>
+            </div>
+          </form>
+        </div>
+
+        <div class="bg-surface border border-surface-border text-surface-ink cw-card rounded-2xl p-5 shadow-sm">
+          <div class="flex items-center gap-2 mb-1">
+            <span class="w-7 h-7 rounded-full cw-icon-circle flex items-center justify-center">
+              <span class="material-symbols-outlined text-[16px]">style</span>
+            </span>
+            <h2 class="font-display text-base font-bold text-surface-ink">Proponer lote de estilo (3 ítems)</h2>
+          </div>
+          <p class="text-xs cw-surface-muted mb-3">Valida exactamente 3 opciones para elegir solo 1.</p>
+          <form method="POST" action="/api/wishlists/<%= wishlist.id %>/batches" class="space-y-2">
+            <% [1, 2, 3].forEach(function (n) { %>
+              <div class="grid grid-cols-3 gap-2">
+                <input name="title_<%= n %>" type="text" required maxlength="160" placeholder="Prenda <%= n %>" class="col-span-2 rounded-xl cw-input text-xs" />
+                <input name="label_<%= n %>" type="text" maxlength="50" placeholder="Label" class="rounded-xl cw-input text-xs" />
+              </div>
+            <% }) %>
+            <button type="submit" class="w-full mt-1 px-4 py-2 rounded-xl text-xs font-semibold cw-btn-bar">
+              Proponer lote de 3
+            </button>
+          </form>
+        </div>
+      </section>
+    <% } %>
+  </div>
+</main>
+
+<%- include('../../Partials/footer.ejs') %>

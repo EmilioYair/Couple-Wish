@@ -1,0 +1,178 @@
+<%- include('../../Partials/header.ejs') %>
+
+<main class="w-full pt-24 pb-12 flex-1 px-4 sm:px-6">
+  <div class="max-w-5xl mx-auto space-y-6 sm:space-y-7 animate-fade-in-up">
+    <!-- Encabezado -->
+    <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+      <div>
+        <span class="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-canvas-muted mb-1">
+          <span class="w-2 h-2 rounded-full bg-accent-500" aria-hidden="true"></span>
+          Resumen en pareja
+        </span>
+        <h1 class="font-display text-3xl sm:text-4xl font-extrabold tracking-tight text-canvas-ink">Hola, <%= user.display_name %></h1>
+        <p class="text-sm text-canvas-muted mt-1">Tu Inicio muestra 1 wishlist propia y hasta 2 compartidas visibles.</p>
+      </div>
+      <button
+        type="button"
+        data-open-modal="createWishlistModal"
+        class="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl text-sm font-bold bg-accent-500 text-accent-900 hover:bg-accent-600 cw-btn-accent shadow-sm"
+      >
+        <span class="material-symbols-outlined text-[19px]">add</span>
+        Nueva wishlist
+      </button>
+    </div>
+
+    <% if (flashOk) { %>
+      <div class="px-4 py-3 rounded-xl bg-surface-soft border border-surface-border text-surface-ink text-sm flex items-center gap-2">
+        <span class="material-symbols-outlined text-[18px] text-surface-bar">check_circle</span>
+        <span><%= flashOk %></span>
+      </div>
+    <% } %>
+    <% if (flashError) { %>
+      <div class="px-4 py-3 rounded-xl bg-accent-100 border border-accent-300 text-accent-900 text-sm flex items-center gap-2">
+        <span class="material-symbols-outlined text-[18px] text-accent-600">error</span>
+        <span><%= flashError %></span>
+      </div>
+    <% } %>
+
+    <!-- HomeWishlistGrid: 1 propia destacada + hasta 2 compartidas -->
+    <section aria-label="Wishlists en Inicio" class="grid grid-cols-1 md:grid-cols-3 gap-5">
+      <!-- Tarjeta propia -->
+      <% if (ownWishlist) { %>
+        <% const ownItems = Number(ownWishlist.item_count || 0); %>
+        <% const ownSurprises = Number(ownWishlist.surprise_count || 0); %>
+        <a href="/wishlists/<%= ownWishlist.id %>" class="group flex flex-col justify-between rounded-2xl bg-surface-bar text-white border border-surface-bar hover:bg-surface-bar-hover cw-card-featured cw-card-elevated p-5 sm:p-6 min-h-[210px] focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-accent-500">
+          <div class="flex items-center justify-between">
+            <span class="inline-flex items-center text-[11px] font-extrabold uppercase tracking-wide bg-accent-500 text-accent-900 px-3 py-1 rounded-full">
+              Propia
+            </span>
+            <span class="w-9 h-9 rounded-full bg-white/15 text-white flex items-center justify-center group-hover:bg-accent-500 group-hover:text-accent-900 transition-colors">
+              <span class="material-symbols-outlined text-[19px]">north_east</span>
+            </span>
+          </div>
+
+          <div class="my-5">
+            <h2 class="font-display text-xl sm:text-2xl font-bold truncate text-white"><%= ownWishlist.title %></h2>
+            <p class="text-xs text-surface-soft mt-0.5">Rol: <%= ownWishlist.role %></p>
+          </div>
+
+          <div class="pt-3 border-t border-white/15 flex items-center justify-between text-xs">
+            <span class="inline-flex items-center gap-1.5 text-surface-soft">
+              <span class="w-0.5 h-3.5 rounded-full bg-accent-500" aria-hidden="true"></span>
+              <span>
+                <%= ownItems %> <%= ownItems === 1 ? 'deseo' : 'deseos' %><% if (ownSurprises > 0) { %> · <%= ownSurprises %> <%= ownSurprises === 1 ? 'sorpresa' : 'sorpresas' %><% } %>
+              </span>
+            </span>
+            <span class="font-bold text-white">Abrir</span>
+          </div>
+        </a>
+      <% } else { %>
+        <div class="rounded-2xl bg-canvas-subtle border border-canvas-border text-canvas-muted cw-card-empty p-6 min-h-[210px] flex flex-col justify-between">
+          <div>
+            <span class="text-[11px] font-bold uppercase tracking-wide text-canvas-muted">Propia</span>
+            <h2 class="font-display text-lg font-bold text-canvas-ink mt-2">Crea tu primera wishlist</h2>
+            <p class="text-xs text-canvas-muted mt-1">Guarda ideas y compártelas con tu pareja.</p>
+          </div>
+          <button type="button" data-open-modal="createWishlistModal" class="mt-4 inline-flex items-center gap-1.5 text-sm font-bold text-canvas-ink hover:underline">
+            <span class="material-symbols-outlined text-[18px] text-accent-500">add_circle</span>
+            Crear wishlist
+          </button>
+        </div>
+      <% } %>
+
+      <!-- Hasta 2 tarjetas compartidas visibles -->
+      <% sharedVisibleHome.forEach(function (wl) { %>
+        <% const wlItems = Number(wl.item_count || 0); %>
+        <div class="rounded-2xl bg-surface border border-surface-border text-surface-ink cw-card-interactive cw-card-elevated p-5 sm:p-6 min-h-[210px] flex flex-col justify-between">
+          <a href="/wishlists/<%= wl.id %>" class="block focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-500 rounded-lg">
+            <div class="flex items-center justify-between">
+              <span class="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide bg-white/90 text-surface-ink px-3 py-1 rounded-full border border-surface-border/70">
+                <span class="w-1.5 h-1.5 rounded-full bg-accent-500" aria-hidden="true"></span>
+                Compartida
+              </span>
+              <span class="w-9 h-9 rounded-full cw-icon-circle flex items-center justify-center">
+                <span class="material-symbols-outlined text-[18px]" style="font-variation-settings: 'FILL' 1;">favorite</span>
+              </span>
+            </div>
+            <div class="my-5">
+              <h2 class="font-display text-xl sm:text-2xl font-bold text-surface-ink truncate"><%= wl.title %></h2>
+              <p class="text-xs cw-surface-muted mt-0.5">De <%= wl.owner_display_name %> · <%= wl.role %></p>
+            </div>
+          </a>
+
+          <div class="pt-3 border-t border-surface-border/70 flex items-center justify-between text-xs">
+            <form method="POST" action="/api/wishlists/<%= wl.id %>/visibility">
+              <input type="hidden" name="is_hidden_from_home" value="true" />
+              <button type="submit" class="font-semibold text-surface-ink hover:underline">
+                Ocultar de Inicio
+              </button>
+            </form>
+            <span class="font-medium cw-surface-muted">
+              <%= wlItems %> <%= wlItems === 1 ? 'deseo' : 'deseos' %>
+            </span>
+          </div>
+        </div>
+      <% }) %>
+
+      <% for (let i = sharedVisibleHome.length; i < 2; i++) { %>
+        <div class="rounded-2xl bg-canvas-subtle border border-canvas-border text-canvas-muted cw-card-empty p-6 min-h-[210px] flex flex-col items-center justify-center text-center">
+          <span class="w-12 h-12 rounded-full cw-icon-circle flex items-center justify-center mb-3">
+            <span class="material-symbols-outlined text-[22px]">group</span>
+          </span>
+          <p class="text-sm font-bold text-canvas-ink">Espacio para lista compartida</p>
+          <p class="text-xs text-canvas-muted mt-1 max-w-[200px]">Las listas compartidas visibles aparecen aquí.</p>
+        </div>
+      <% } %>
+    </section>
+
+    <% if (overflowSharedCount > 0) { %>
+      <div class="px-4 py-3 rounded-xl bg-accent-100 border border-accent-300 text-accent-900 text-sm flex items-center gap-2">
+        <span class="material-symbols-outlined text-[18px] text-accent-600">info</span>
+        <span>Tienes <strong><%= overflowSharedCount %></strong> lista(s) compartida(s) adicional(es) visible(s) fuera del límite de Inicio. Adminístralas abajo.</span>
+      </div>
+    <% } %>
+
+    <!-- Listas compartidas ocultas o excedentes -->
+    <% if (allSharedWishlists.length > 0) { %>
+      <section class="bg-surface border border-surface-border text-surface-ink cw-card cw-card-elevated rounded-2xl p-4 sm:p-5 space-y-3">
+        <div class="flex items-center gap-2 px-1">
+          <span class="w-2.5 h-2.5 rounded-full bg-accent-500" aria-hidden="true"></span>
+          <h2 class="font-display text-base sm:text-lg font-bold text-surface-ink">Todas las listas compartidas (<%= allSharedWishlists.length %>)</h2>
+        </div>
+
+        <div class="space-y-2.5">
+          <% allSharedWishlists.forEach(function (wl) { %>
+            <div class="cw-inner-row bg-white rounded-xl px-4 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div class="flex items-center gap-3 min-w-0">
+                <span class="w-9 h-9 rounded-full cw-icon-circle flex items-center justify-center shrink-0">
+                  <span class="material-symbols-outlined text-[18px]" style="font-variation-settings: 'FILL' 1;">favorite</span>
+                </span>
+                <div class="min-w-0">
+                  <a href="/wishlists/<%= wl.id %>" class="font-bold text-sm text-surface-ink hover:underline truncate block">
+                    <%= wl.title %>
+                  </a>
+                  <p class="text-xs cw-surface-muted mt-0.5 flex flex-wrap items-center gap-1.5">
+                    <span>De <%= wl.owner_display_name %> · Rol: <%= wl.role %></span>
+                    <% if (wl.is_hidden_from_home) { %>
+                      <span class="inline-flex items-center px-2 py-0.5 rounded-full bg-accent-100 border border-accent-300 text-accent-900 text-[11px] font-semibold">
+                        Oculta en Inicio
+                      </span>
+                    <% } %>
+                  </p>
+                </div>
+              </div>
+              <form method="POST" action="/api/wishlists/<%= wl.id %>/visibility" class="w-full sm:w-auto">
+                <input type="hidden" name="is_hidden_from_home" value="<%= wl.is_hidden_from_home ? 'false' : 'true' %>" />
+                <button type="submit" class="w-full sm:w-auto px-4 py-2 rounded-xl text-xs font-semibold <%= wl.is_hidden_from_home ? 'bg-accent-500 text-accent-900 hover:bg-accent-600 cw-btn-accent' : 'cw-btn-ghost' %>">
+                  <%= wl.is_hidden_from_home ? 'Mostrar en Inicio' : 'Ocultar de Inicio' %>
+                </button>
+              </form>
+            </div>
+          <% }) %>
+        </div>
+      </section>
+    <% } %>
+  </div>
+</main>
+
+<%- include('../../Partials/footer.ejs') %>

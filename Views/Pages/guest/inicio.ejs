@@ -1,0 +1,47 @@
+<%- include('../../Partials/header.ejs') %>
+
+<main class="w-full pt-24 pb-12 flex-1 px-4 sm:px-6">
+  <div class="max-w-3xl mx-auto text-center animate-fade-in-up">
+    <% if (typeof notFound !== 'undefined' && notFound) { %>
+      <div class="mb-6 inline-flex items-center gap-2 px-4 py-2 rounded-full bg-amber-50 border border-amber-200 text-amber-800 text-sm">
+        <span class="material-symbols-outlined text-[18px]">error</span>
+        <span>La página solicitada no existe.</span>
+      </div>
+    <% } %>
+
+    <% if (typeof errorMessage !== 'undefined' && errorMessage) { %>
+      <div class="mb-6 px-4 py-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-sm text-left">
+        <%= errorMessage %>
+      </div>
+    <% } %>
+
+    <% if (!supabaseReady) { %>
+      <div class="mb-8 px-4 py-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-sm text-left">
+        <strong>Configuración pendiente:</strong> copia <code>.env.example</code> a <code>.env</code> y define <code>SUPABASE_URL</code> y <code>SUPABASE_ANON_KEY</code> para activar el inicio de sesión y las listas.
+      </div>
+    <% } %>
+
+    <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-brand-50 text-brand-700 text-xs font-semibold mb-5">
+      <span class="material-symbols-outlined text-[16px]">favorite</span>
+      MVP Fase 1 · En pareja
+    </span>
+
+    <h1 class="font-display text-3xl sm:text-5xl font-extrabold tracking-tight text-stone-900 mb-4">
+      Comparte ideas de regalo sin arruinar la sorpresa
+    </h1>
+    <p class="text-stone-600 text-base sm:text-lg max-w-xl mx-auto mb-8">
+      Reúne tu wishlist personal y hasta dos compartidas en Inicio. Cambia entre cuadrícula y lista, filtra por etiqueta y comenta en privado.
+    </p>
+
+    <div class="flex flex-col sm:flex-row items-center justify-center gap-3">
+      <a href="/registro" class="w-full sm:w-auto px-6 py-3 rounded-xl font-semibold bg-brand-600 text-white hover:bg-brand-700 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-brand-600">
+        Crear cuenta gratis
+      </a>
+      <a href="/login" class="w-full sm:w-auto px-6 py-3 rounded-xl font-semibold bg-white text-stone-800 border border-stone-300 hover:bg-stone-100 transition-colors">
+        Iniciar sesión
+      </a>
+    </div>
+  </div>
+</main>
+
+<%- include('../../Partials/footer.ejs') %>

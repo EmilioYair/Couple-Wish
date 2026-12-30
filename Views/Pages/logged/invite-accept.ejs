@@ -1,0 +1,39 @@
+<%- include('../../Partials/header.ejs') %>
+
+<main class="w-full pt-24 pb-12 flex-1 px-4 sm:px-6 flex items-center justify-center">
+  <div class="w-full max-w-md bg-white rounded-2xl border border-stone-200 shadow-sm p-6 sm:p-8 text-center animate-fade-in-up">
+    <span class="w-12 h-12 rounded-full bg-brand-50 text-brand-700 flex items-center justify-center mx-auto mb-4">
+      <span class="material-symbols-outlined text-2xl">favorite</span>
+    </span>
+    <h1 class="font-display text-2xl font-bold text-stone-900 mb-2">Invitación a wishlist</h1>
+    <p class="text-sm text-stone-500 mb-6">
+      Sesión actual: <strong><%= user.display_name %></strong>. Acepta el enlace para sumarte a esta lista compartida.
+    </p>
+
+    <% if (flashError) { %>
+      <div class="mb-4 px-4 py-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-sm text-left">
+        <%= flashError %>
+      </div>
+    <% } %>
+
+    <% if (!validFormat) { %>
+      <div class="mb-6 px-4 py-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-sm">
+        El formato del enlace de invitación no es válido.
+      </div>
+      <a href="/home" class="inline-flex items-center justify-center px-5 py-2.5 rounded-xl text-sm font-semibold bg-stone-900 text-white hover:bg-stone-800">
+        Volver a Inicio
+      </a>
+    <% } else { %>
+      <form method="POST" action="/api/invites/<%= encodeURIComponent(token) %>/accept" class="space-y-3">
+        <button type="submit" class="w-full py-2.5 px-4 rounded-xl font-semibold text-sm bg-brand-600 text-white hover:bg-brand-700 transition-colors">
+          Aceptar invitación
+        </button>
+        <a href="/home" class="block w-full py-2.5 px-4 rounded-xl font-medium text-sm text-stone-600 hover:bg-stone-100 transition-colors">
+          Cancelar
+        </a>
+      </form>
+    <% } %>
+  </div>
+</main>
+
+<%- include('../../Partials/footer.ejs') %>

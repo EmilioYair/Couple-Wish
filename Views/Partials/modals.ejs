@@ -1,0 +1,39 @@
+<% if (user) { %>
+  <div id="createWishlistModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-canvas-ink/60 backdrop-blur-[2px]" role="dialog" aria-modal="true" aria-labelledby="createWishlistTitle">
+    <div class="w-full max-w-md bg-surface border border-surface-border text-surface-ink cw-card rounded-2xl shadow-xl p-6">
+      <div class="flex items-center justify-between mb-4">
+        <div class="flex items-center gap-2">
+          <span class="w-7 h-7 rounded-full cw-icon-circle flex items-center justify-center">
+            <span class="material-symbols-outlined text-[16px]">add</span>
+          </span>
+          <h2 id="createWishlistTitle" class="font-display text-lg font-bold text-surface-ink">Nueva wishlist</h2>
+        </div>
+        <button type="button" data-close-modal="createWishlistModal" class="p-1 rounded-lg text-surface-muted hover:bg-surface-soft" aria-label="Cerrar modal">
+          <span class="material-symbols-outlined">close</span>
+        </button>
+      </div>
+      <form method="POST" action="/api/wishlists" class="space-y-4">
+        <div>
+          <label for="newWishlistTitleInput" class="block text-sm font-medium text-surface-ink mb-1">Título</label>
+          <input
+            id="newWishlistTitleInput"
+            name="title"
+            type="text"
+            maxlength="120"
+            required
+            placeholder="Ej. Mi Wishlist, Aniversario..."
+            class="w-full rounded-xl cw-input text-sm"
+          />
+        </div>
+        <div class="flex justify-end gap-2">
+          <button type="button" data-close-modal="createWishlistModal" class="px-4 py-2 rounded-xl text-sm font-medium cw-btn-ghost">
+            Cancelar
+          </button>
+          <button type="submit" class="px-4 py-2 rounded-xl text-sm font-semibold cw-btn-accent">
+            Crear
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+<% } %>
